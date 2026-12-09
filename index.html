@@ -1,0 +1,84 @@
+﻿<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      name="description"
+      content="Explore as ruínas antigas de Destino em primeira pessoa."
+    />
+    <title>Destino — Ruínas Antigas</title>
+    <link rel="stylesheet" href="css/style.css" />
+    <script src="https://cdn.babylonjs.com/babylon.js"></script>
+    <script type="module" src="js/main.js"></script>
+  </head>
+  <body>
+    <main class="app">
+      <section class="menu" id="menu" aria-labelledby="game-title">
+        <p class="eyebrow">Uma nova jornada começa</p>
+        <h1 id="game-title">Destino</h1>
+        <p class="subtitle">Explore o desconhecido.</p>
+        <button class="play-button" id="play-button" type="button">
+          Jogar
+        </button>
+        <p class="hint">Projeto em desenvolvimento</p>
+      </section>
+
+      <section
+        class="mode-selection hidden"
+        id="mode-selection"
+        aria-labelledby="mode-title"
+      >
+        <p class="eyebrow">Escolha sua plataforma</p>
+        <h2 id="mode-title">Como você quer jogar?</h2>
+        <p class="subtitle">Selecione os controles para começar.</p>
+        <div class="mode-options">
+          <button class="mode-button" id="mobile-button" type="button">
+            <span class="mode-icon" aria-hidden="true">☝</span>
+            <span class="mode-name">Celular</span>
+            <span class="mode-description">Toque e arraste para olhar</span>
+          </button>
+          <button class="mode-button" id="computer-button" type="button">
+            <span class="mode-icon" aria-hidden="true">⌨</span>
+            <span class="mode-name">Computador</span>
+            <span class="mode-description">Mouse e teclado</span>
+          </button>
+        </div>
+        <button
+          class="text-button"
+          id="selection-back-button"
+          type="button"
+        >
+          Voltar
+        </button>
+      </section>
+
+      <section class="game hidden" id="game" aria-label="Ruínas em primeira pessoa">
+        <canvas id="game-canvas"></canvas>
+        <div class="game-hud">
+          <div>
+            <h2>Ruínas antigas</h2>
+            <p id="control-hint"></p>
+          </div>
+          <button class="back-button" id="back-button" type="button">
+            Sair
+          </button>
+        </div>
+        <div class="look-hint" id="look-hint">
+          Clique na cena para controlar a câmera
+        </div>
+        <div class="crosshair" aria-hidden="true"></div>
+        <div class="virtual-controls" id="virtual-controls">
+          <div
+            class="joystick-base"
+            id="joystick-base"
+            aria-label="Controle de movimento"
+          >
+            <div class="joystick-knob" id="joystick-knob"></div>
+          </div>
+          <span class="joystick-label">Mover</span>
+        </div>
+      </section>
+    </main>
+  </body>
+</html>
