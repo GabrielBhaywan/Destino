@@ -17,7 +17,9 @@ const WALK_RADIUS = 18;
 const PLAYER_HEIGHT = 1.75;
 const WALK_SPEED = 5.2;
 const JOYSTICK_RADIUS = 42;
-const STONE_TEXTURE_URL =
+const WALL_TEXTURE_URL =
+  "https://assets.babylonjs.com/textures/stoneso.png";
+const FLOOR_TEXTURE_URL =
   "https://assets.babylonjs.com/environments/rockyGround.jpg";
 
 const keys = new Set();
@@ -42,7 +44,7 @@ function random() {
 
 function createStoneMaterials() {
   const stoneTexture = new BABYLON.Texture(
-    STONE_TEXTURE_URL,
+    WALL_TEXTURE_URL,
     scene,
     false,
     false,
@@ -77,7 +79,7 @@ function createStoneMaterials() {
   }
 
   const groundTexture = new BABYLON.Texture(
-    STONE_TEXTURE_URL,
+    FLOOR_TEXTURE_URL,
     scene,
     false,
     false,
@@ -194,25 +196,6 @@ function createGround(materials) {
   floor.position.y = -0.03;
   floor.material = materials.groundMaterial;
 
-  for (let index = 0; index < 330; index += 1) {
-    const angle = random() * Math.PI * 2;
-    const radius = Math.sqrt(random()) * (MAP_RADIUS - 3.2);
-    const width = 0.75 + random() * 0.85;
-    const depth = 0.65 + random() * 0.75;
-    const tile = addBox(
-      `floor-stone-${index}`,
-      new BABYLON.Vector3(
-        Math.cos(angle) * radius,
-        0.04 + random() * 0.05,
-        Math.sin(angle) * radius,
-      ),
-      new BABYLON.Vector3(width, 0.16, depth),
-      stoneMaterials[Math.floor(random() * stoneMaterials.length)],
-      random() * Math.PI,
-    );
-    tile.rotation.x = (random() - 0.5) * 0.025;
-  }
-
   for (let index = 0; index < 64; index += 1) {
     const angle = random() * Math.PI * 2;
     const radius = 5 + random() * 13;
@@ -233,7 +216,7 @@ function createGround(materials) {
 }
 
 function createOuterWall() {
-  const rows = 6;
+  const rows = 9;
   const count = 72;
 
   for (let row = 0; row < rows; row += 1) {
@@ -247,9 +230,11 @@ function createOuterWall() {
       if (distanceFromGate < 0.17) continue;
 
       const width = 1.2 + random() * 0.65;
-      const height = 0.9 + random() * 0.5;
+      const height = row === rows - 1
+        ? 1.7 + random() * 0.3
+        : 0.9 + random() * 0.5;
       const radius = 19.55 + random() * 0.45;
-      const y = 0.35 + row * 1.02 + (random() - 0.5) * 0.22;
+      const y = 0.45 + row * 1.02 + (random() - 0.5) * 0.18;
       const material = stoneMaterials[
         Math.floor(random() * stoneMaterials.length)
       ];
@@ -557,32 +542,48 @@ function createRoof() {
 }
 
 function createTorches() {
-  const torchCount = 4;
+  const torchColumns = [
+    { x: 8, z: -6, height: 5.2 },
+    { x: -8, z: -8, height: 4.4 },
+    { x: 12, z: 1, height: 5.7 },
+    { x: -13, z: 3, height: 4.8 },
+    { x: 8, z: 13, height: 4.2 },
+    { x: -8, z: 13, height: 5.5 },
+  ];
 
-  for (let index = 0; index < torchCount; index += 1) {
-    const angle = (index / torchCount) * Math.PI * 2;
-    const radius = 13.7;
-    const x = Math.sin(angle) * radius;
-    const z = Math.cos(angle) * radius;
-
-    addCylinder(
+  torchColumns.forEach(({ x, z, height }, index) => {
+    const inward = new BABYLON.Vector3(-x, 0, -z).normalize();
+    const mountHeight = height * 0.72;
+    const bracketDistance = 1.25;
+    const bracket = addCylinder(
       `torch-bracket-${index}`,
-      x,
-      5.2,
-      z,
-      0.12,
-      0.16,
+      x + inward.x * bracketDistance,
+      mountHeight,
+      z + inward.z * bracketDistance,
+      0.09,
+      0.09,
       1.3,
       stoneMaterials[4],
       8,
     );
+    const bracketRotation = new BABYLON.Quaternion();
+    BABYLON.Quaternion.FromUnitVectorsToRef(
+      BABYLON.Vector3.Up(),
+      inward,
+      bracketRotation,
+    );
+    bracket.rotationQuaternion = bracketRotation;
 
     const flame = BABYLON.MeshBuilder.CreateSphere(
       `torch-flame-${index}`,
       { diameter: 0.5, segments: 8 },
       scene,
     );
-    flame.position.set(x, 6.05, z);
+    flame.position.set(
+      x + inward.x * (bracketDistance + 0.65),
+      mountHeight + 0.48,
+      z + inward.z * (bracketDistance + 0.65),
+    );
     const flameMaterial = new BABYLON.StandardMaterial(
       `torch-flame-material-${index}`,
       scene,
@@ -593,14 +594,14 @@ function createTorches() {
 
     addPointLight(
       `torch-light-${index}`,
-      x,
-      6.0,
-      z,
+      flame.position.x,
+      flame.position.y,
+      flame.position.z,
       new BABYLON.Color3(1, 0.55, 0.23),
       4.5,
       19,
     );
-  }
+  });
 }
 
 function createScene() {
@@ -831,9 +832,9 @@ function handleCanvasPointerMove(event) {
   const movementY = event.clientY - previousLookPosition.y;
   previousLookPosition = { x: event.clientX, y: event.clientY };
 
-  camera.rotation.y -= movementX * 0.0035;
+  camera.rotation.y += movementX * 0.0035;
   camera.rotation.x = BABYLON.Scalar.Clamp(
-    camera.rotation.x - movementY * 0.0035,
+    camera.rotation.x + movementY * 0.0035,
     -Math.PI / 2,
     Math.PI / 2,
   );
@@ -892,9 +893,9 @@ document.addEventListener("mousemove", (event) => {
     return;
   }
 
-  camera.rotation.y -= event.movementX * 0.002;
+  camera.rotation.y += event.movementX * 0.002;
   camera.rotation.x = BABYLON.Scalar.Clamp(
-    camera.rotation.x - event.movementY * 0.002,
+    camera.rotation.x + event.movementY * 0.002,
     -Math.PI / 2,
     Math.PI / 2,
   );
