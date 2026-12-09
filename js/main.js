@@ -604,6 +604,262 @@ function createTorches() {
   });
 }
 
+
+function configureImportedRoot(root, name, position, scale, rotation = null) {
+  root.name = name;
+  root.position.copyFrom(position);
+  if (typeof scale === "number") {
+    root.scaling.setAll(scale);
+  } else {
+    root.scaling.copyFrom(scale);
+  }
+  root.rotationQuaternion = null;
+  root.rotation.copyFrom(
+    rotation ?? BABYLON.Vector3.Zero(),
+  );
+  root.isPickable = false;
+
+  for (const mesh of root.getChildMeshes()) {
+    mesh.isPickable = false;
+    mesh.checkCollisions = false;
+  }
+
+  return root;
+}
+
+function applyTextureToModel(root, texture, excludedMaterials = []) {
+  const excluded = new Set(excludedMaterials);
+  const meshes = [root, ...root.getChildMeshes()];
+
+  for (const mesh of meshes) {
+    const material = mesh.material;
+    if (!material || excluded.has(material.name)) continue;
+
+    if (material instanceof BABYLON.PBRMaterial) {
+      material.albedoTexture = texture;
+    } else if ("diffuseTexture" in material) {
+      material.diffuseTexture = texture;
+    }
+  }
+}
+
+async function importGLB(fileName) {
+  const result = await BABYLON.SceneLoader.ImportMeshAsync(
+    "",
+    "./3D/",
+    fileName,
+    scene,
+  );
+  const root = result.meshes.find((mesh) => !mesh.parent)
+    ?? result.meshes[0];
+
+  if (!root) {
+    throw new Error(`O arquivo ${fileName} nao contem malhas carregaveis.`);
+  }
+
+  return root;
+}
+
+function placeModelInstances(
+  root,
+  baseName,
+  positions,
+  scale,
+  rotationY = 0,
+  obstacleRadius = 0,
+) {
+  positions.forEach((position, index) => {
+    const instance = index === 0
+      ? root
+      : root.clone(`${baseName}-${index + 1}`, null, false);
+
+    if (!instance) {
+      console.warn(`Nao foi possivel duplicar o modelo ${baseName}.`);
+      return;
+    }
+
+    configureImportedRoot(
+      instance,
+      `${baseName}-${index + 1}`,
+      position,
+      scale,
+      new BABYLON.Vector3(0, rotationY, 0),
+    );
+
+    if (obstacleRadius > 0) {
+      obstacles.push({
+        x: position.x,
+        z: position.z,
+        radius: obstacleRadius,
+      });
+    }
+  });
+}
+
+async function loadGLBSceneAssets(materials) {
+  const wallTexture = stoneMaterials[0].diffuseTexture;
+  const floorTexture = materials.groundMaterial.diffuseTexture;
+
+  const gatePromise = importGLB("portao.glb")
+    .then((gate) => {
+      configureImportedRoot(
+        gate,
+        "imported-gate",
+        new BABYLON.Vector3(0, 8.05, -19.25),
+        new BABYLON.Vector3(7.8, 3, 8.8),
+        new BABYLON.Vector3(-Math.PI / 2, 0, 0),
+      );
+
+      for (const mesh of [...scene.meshes]) {
+        if (
+          mesh.name.startsWith("gate-iron-bar-") ||
+          mesh.name.startsWith("gate-crossbar-")
+        ) {
+          mesh.dispose();
+        }
+      }
+      obstacles.push({ x: 0, z: -19.25, radius: 2.7 });
+      console.info("Modelo 3D carregado: portao.glb");
+    })
+    .catch((error) => {
+      console.error("Nao foi possivel carregar portao.glb.", error);
+    });
+
+  try {
+    const path = await importGLB("chao.gbl.glb");
+    applyTextureToModel(path, floorTexture);
+    const floorPositions = [];
+    const tileScale = 1.5;
+    const tileWidth = 1.9844 * tileScale;
+    const tileDepth = 3.9117 * tileScale;
+    const floorRadius = MAP_RADIUS - 1;
+    const rowCount = Math.ceil(floorRadius / tileDepth);
+    const columnCount = Math.ceil(floorRadius / tileWidth);
+
+    for (let row = -rowCount; row <= rowCount; row += 1) {
+      const z = row * tileDepth;
+
+      for (let columnIndex = -columnCount; columnIndex <= columnCount; columnIndex += 1) {
+        const x = columnIndex * tileWidth;
+        if (Math.hypot(x, z) > floorRadius + 1.1) continue;
+
+        floorPositions.push(new BABYLON.Vector3(x, 0.02, z));
+      }
+    }
+
+    placeModelInstances(
+      path,
+      "stone-floor",
+      floorPositions,
+      tileScale,
+      0,
+    );
+    scene.getMeshByName("arena-floor")?.dispose();
+    console.info(
+      `Piso carregado em ${floorPositions.length} pecas: chao.gbl.glb`,
+    );
+  } catch (error) {
+    console.error("Nao foi possivel carregar chao.gbl.glb.", error);
+  }
+
+  try {
+    const column = await importGLB("coluna.glb");
+    applyTextureToModel(column, wallTexture);
+    const columnPositions = [
+      new BABYLON.Vector3(8, 0, -6),
+      new BABYLON.Vector3(-8, 0, -8),
+      new BABYLON.Vector3(12, 0, 1),
+      new BABYLON.Vector3(-13, 0, 3),
+      new BABYLON.Vector3(8, 0, 13),
+      new BABYLON.Vector3(-8, 0, 13),
+    ];
+    const proceduralColumnNames = [
+      "column-north-east",
+      "column-north-west",
+      "column-east",
+      "column-west",
+      "column-south-east",
+      "column-south-west",
+    ];
+
+    for (const columnName of proceduralColumnNames) {
+      for (const part of ["base", "plinth", "shaft", "capital"]) {
+        scene.getMeshByName(`${columnName}-${part}`)?.dispose();
+      }
+    }
+
+    placeModelInstances(
+      column,
+      "stone-column",
+      columnPositions,
+      1,
+      0,
+    );
+    console.info("Modelo coluna.glb substituiu as seis colunas procedurais.");
+  } catch (error) {
+    console.error("Nao foi possivel carregar coluna.glb.", error);
+  }
+
+  const rockAssets = [
+    {
+      fileName: "pedra.glb",
+      name: "rock",
+      scale: 2,
+      positions: [
+        new BABYLON.Vector3(-15, 0.04, 8),
+        new BABYLON.Vector3(15, 0.04, 8),
+        new BABYLON.Vector3(-14, 0.04, -7),
+        new BABYLON.Vector3(14, 0.04, -7),
+      ],
+      excludedMaterials: [],
+    },
+    {
+      fileName: "pedra_com_musgo.glb",
+      name: "moss-rock",
+      scale: 1.8,
+      positions: [
+        new BABYLON.Vector3(-15, 0.04, 1),
+        new BABYLON.Vector3(15, 0.04, 3),
+        new BABYLON.Vector3(-6, 0.04, 15),
+        new BABYLON.Vector3(7, 0.04, 16),
+      ],
+      excludedMaterials: ["Green"],
+    },
+    {
+      fileName: "pedra_com_musgo02.glb",
+      name: "moss-rock-variant",
+      scale: 2,
+      positions: [
+        new BABYLON.Vector3(-14, 0.04, -14),
+        new BABYLON.Vector3(14, 0.04, -14),
+        new BABYLON.Vector3(-14, 0.04, 13),
+        new BABYLON.Vector3(14, 0.04, 13),
+      ],
+      excludedMaterials: ["Green"],
+    },
+  ];
+
+  for (const asset of rockAssets) {
+    try {
+      const root = await importGLB(asset.fileName);
+      applyTextureToModel(root, wallTexture, asset.excludedMaterials);
+      placeModelInstances(
+        root,
+        asset.name,
+        asset.positions,
+        asset.scale,
+        0,
+        0.85 * asset.scale,
+      );
+      console.info(`Modelo 3D carregado: ${asset.fileName}`);
+    } catch (error) {
+      console.error(`Nao foi possivel carregar ${asset.fileName}.`, error);
+    }
+  }
+
+  await gatePromise;
+}
+
 function createScene() {
   randomSeed = 83;
   obstacles.length = 0;
@@ -665,6 +921,7 @@ function createScene() {
   createBrokenArch(11, 10.8, Math.PI / 2, "eastern-ruined-arch");
   createRoof();
   createTorches();
+  loadGLBSceneAssets(lights);
 
   const floorGlow = new BABYLON.PointLight(
     "floor-fill-light",

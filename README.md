@@ -1,4 +1,4 @@
-# Destino
+Ôªø# Destino
 
 Jogo 3D de navegador feito com HTML, CSS, JavaScript e Babylon.js.
 
@@ -6,11 +6,11 @@ Jogo 3D de navegador feito com HTML, CSS, JavaScript e Babylon.js.
 
 - index.html: menu, escolha da plataforma e canvas do jogo.
 - css/style.css: estilos do menu e controles de jogo.
-- js/main.js: mapa procedural, c‚mera em primeira pessoa, iluminaÁ„o e controles.
+- js/main.js: mapa procedural, c√¢mera em primeira pessoa, ilumina√ß√£o e controles.
 
 ## Executar
 
-O Babylon.js e a textura de pedra s„o carregados por links externos, ent„o È necess·rio acesso ‡ internet. Para servir os arquivos localmente, abra um terminal nesta pasta e execute:
+O Babylon.js e a textura de pedra s√£o carregados por links externos, ent√£o √© necess√°rio acesso √† internet. Para servir os arquivos localmente, abra um terminal nesta pasta e execute:
 
     python -m http.server 8000
 
@@ -21,8 +21,17 @@ Acesse http://localhost:8000 em um navegador moderno.
 - Celular: joystick virtual no canto inferior esquerdo; arraste a cena para olhar.
 - Computador: WASD para andar e mouse para olhar.
 - Esc: no computador, libera o cursor; clique na cena para retomar.
-- Bot„o Sair: volta ao menu principal.
+- Bot√£o Sair: volta ao menu principal.
 
-O mapa contÈm uma arena circular ampliada, muralhas e colunas maiores, um teto abobadado, tochas e luzes ambientais. As pedras soltas do piso foram removidas.
+O mapa cont√©m uma arena circular ampliada, muralhas e colunas maiores, um teto abobadado, tochas e luzes ambientais. As pedras soltas do piso foram removidas.
+
 - Textura das muralhas: https://assets.babylonjs.com/textures/stoneso.png
+
 - Textura do piso: https://assets.babylonjs.com/environments/rockyGround.jpg
+
+
+## Modelos 3D
+
+Os arquivos `.glb` da pasta `3D/` s√£o carregados pelo Babylon.js. O piso da arena usa copias do modelo `chao.gbl.glb`; as seis colunas usam copias de `coluna.glb`. O caminho e o piso usam a textura atual do chao; as pedras e colunas usam a textura atual das muralhas. Os detalhes verdes dos modelos com musgo s√£o preservados, e o port√£o mant√©m as texturas PBR embutidas no pr√≥prio arquivo.
+
+O modelo `portao.glb` tem aproximadamente 48 MB, ent√£o pode levar mais tempo para carregar dependendo da conex√£o.
